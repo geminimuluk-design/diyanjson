@@ -1,0 +1,105 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>AI Photo Generator</title>
+  <style>
+    body { font-family: sans-serif; padding:20px; }
+    h2 { margin-top: 30px; }
+    textarea, input { width: 100%; margin: 5px 0; }
+    button { margin-top: 10px; padding: 8px 16px; }
+    img { max-width: 300px; display:block; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h1>AI Photo Generator</h1>
+
+  <!-- Menu 1: Edit ukuran foto -->
+  <h2>Edit Ukuran Foto</h2>
+  <input type="file" id="resizeFile">
+  <input type="text" id="resizeSize" placeholder="Contoh: 512x512">
+  <button onclick="resizePhoto()">Generate</button>
+  <a id="resizeDownload" style="display:none;">Unduh Hasil</a>
+  <img id="resizePreview">
+
+  <!-- Menu 2: Ubah pakaian -->
+  <h2>Ubah Pakaian</h2>
+  <input type="file" id="personFile">
+  <input type="file" id="clothesFile">
+  <textarea id="clothesPrompt" placeholder="Deskripsi tambahan..."></textarea>
+  <button onclick="changeClothes()">Generate</button>
+  <a id="clothesDownload" style="display:none;">Unduh Hasil</a>
+  <img id="clothesPreview">
+
+  <!-- Menu 3: Generate dari Prompt -->
+  <h2>Generate dari Prompt</h2>
+  <textarea id="genPrompt" placeholder="Tulis prompt..."></textarea>
+  <button onclick="genImage()">Generate</button>
+  <a id="genDownload" style="display:none;">Unduh Hasil</a>
+  <img id="genPreview">
+
+  <script>
+    async function resizePhoto() {
+      const file = document.getElementById('resizeFile').files[0];
+      const size = document.getElementById('resizeSize').value;
+      const b64 = await toBase64(file);
+      const res = await fetch("/api/generate", {
+        method:"POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({ mode:"resize", size, reference:b64 })
+      });
+      const data = await res.json();
+      showResult(data, "resize");
+    }
+
+    async function changeClothes() {
+      const person = document.getElementById('personFile').files[0];
+      const clothes = document.getElementById('clothesFile').files[0];
+      const prompt = document.getElementById('clothesPrompt').value;
+      const personB64 = await toBase64(person);
+      const clothesB64 = await toBase64(clothes);
+      const res = await fetch("/api/generate", {
+        method:"POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({ mode:"clothes", prompt, person:personB64, clothes:clothesB64 })
+      });
+      const data = await res.json();
+      showResult(data, "clothes");
+    }
+
+    async function genImage() {
+      const prompt = document.getElementById('genPrompt').value;
+      const res = await fetch("/api/generate", {
+        method:"POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({ mode:"prompt", prompt })
+      });
+      const data = await res.json();
+      showResult(data, "gen");
+    }
+
+    function showResult(data, prefix) {
+      if (data.image) {
+        const img = document.getElementById(prefix+"Preview");
+        const dl = document.getElementById(prefix+"Download");
+        img.src = data.image;
+        dl.href = data.image;
+        dl.download = prefix+".png";
+        dl.style.display = "inline-block";
+        dl.textContent = "Unduh";
+      } else {
+        alert("Gagal: "+JSON.stringify(data));
+      }
+    }
+
+    function toBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = error => reject(error);
+      });
+    }
+  </script>
+</body>
+</html>
